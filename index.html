@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0E1116">
+<title>せどり相場チェック</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<style>
+:root{
+  --bg:#0E1116; --surface:#171C24; --surface2:#1F2632; --line:#2A3342;
+  --text:#EDF1F5; --sub:#93A0B2;
+  --accent:#2FC6C0; --accent-press:#26A5A0;
+  --buy:#2ED564; --maybe:#FFB020; --skip:#FF5A5F;
+  --radius:14px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+  font-size:16px; line-height:1.5;}
+body{padding-bottom:calc(72px + env(safe-area-inset-bottom));}
+h1,h2,h3{margin:0;}
+button{font-family:inherit;}
+
+/* ---- header ---- */
+.header{position:sticky;top:0;z-index:20;background:rgba(14,17,22,.92);
+  backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+  display:flex;align-items:center;gap:8px;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;}
+.header .back{background:none;border:none;color:var(--accent);font-size:22px;
+  padding:4px 8px 4px 0;display:none;}
+.header h1{font-size:17px;font-weight:700;flex:1;}
+.header .step{font-size:12px;color:var(--sub);}
+
+/* ---- views ---- */
+.view{display:none;padding:16px 16px 24px;max-width:560px;margin:0 auto;}
+.view.active{display:block;}
+
+/* ---- bottom nav ---- */
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;
+  background:rgba(20,24,31,.96);backdrop-filter:blur(8px);
+  border-top:1px solid var(--line);display:flex;
+  padding-bottom:env(safe-area-inset-bottom);}
+.nav button{flex:1;background:none;border:none;color:var(--sub);
+  padding:10px 0 8px;font-size:11px;display:flex;flex-direction:column;
+  align-items:center;gap:2px;}
+.nav button .ico{font-size:22px;line-height:1;}
+.nav button.on{color:var(--accent);}
+
+/* ---- common parts ---- */
+.card{background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);padding:14px;margin-bottom:12px;}
+.big-btn{display:block;width:100%;border:none;border-radius:var(--radius);
+  background:var(--accent);color:#04211F;font-size:19px;font-weight:800;
+  padding:18px 0;margin:10px 0;cursor:pointer;}
+.big-btn:active{background:var(--accent-press);}
+.big-btn.ghost{background:var(--surface2);color:var(--text);
+  border:1px solid var(--line);font-weight:700;}
+.big-btn:disabled{opacity:.5;}
+.small{font-size:13px;color:var(--sub);}
+.row{display:flex;gap:10px;}
+.row>*{flex:1;}
+input[type=text],input[type=number],input[type=search],textarea,select{
+  width:100%;background:var(--surface2);border:1px solid var(--line);
+  border-radius:10px;color:var(--text);font-size:17px;padding:12px;
+  -webkit-appearance:none;}
+input:focus,textarea:focus{outline:2px solid var(--accent);border-color:transparent;}
+label.f{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px;}
+.tag{display:inline-block;font-size:11px;border:1px solid var(--line);
+  border-radius:6px;padding:1px 6px;color:var(--sub);margin-right:4px;}
+
+/* ---- scanner ---- */
+#reader{width:100%;border-radius:var(--radius);overflow:hidden;
+  background:#000;min-height:260px;}
+#reader video{border-radius:var(--radius);}
+.scan-hint{text-align:center;color:var(--sub);font-size:13px;margin:10px 0;}
+
+/* ---- candidates ---- */
+.cand{display:flex;gap:12px;align-items:center;background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--radius);padding:12px;
+  margin-bottom:10px;width:100%;text-align:left;color:var(--text);cursor:pointer;}
+.cand:active{background:var(--surface2);}
+.cand img{width:64px;height:64px;object-fit:contain;border-radius:8px;
+  background:#fff;flex-shrink:0;}
+.cand .nm{font-size:14px;font-weight:600;display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.cand .pr{font-size:15px;font-weight:800;color:var(--accent);margin-top:2px;}
+
+/* ---- market ---- */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.stat{background:var(--surface2);border-radius:10px;padding:10px;text-align:center;}
+.stat .v{font-size:22px;font-weight:800;}
+.stat .k{font-size:11px;color:var(--sub);}
+.links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;}
+.links a{display:block;text-align:center;background:var(--surface2);
+  border:1px solid var(--line);border-radius:10px;color:var(--text);
+  text-decoration:none;font-size:14px;font-weight:700;padding:14px 4px;}
+.links a:active{background:var(--line);}
+.price-li{display:flex;justify-content:space-between;gap:10px;
+  padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;}
+.price-li:last-child{border-bottom:none;}
+.price-li .n{color:var(--sub);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;}
+.price-li .p{font-weight:700;flex-shrink:0;}
+
+/* ---- verdict stamp (signature) ---- */
+.stamp-wrap{display:flex;justify-content:center;padding:18px 0 8px;}
+.stamp{width:150px;height:150px;border-radius:50%;display:flex;
+  align-items:center;justify-content:center;transform:rotate(-8deg);
+  border:5px solid var(--sub);color:var(--sub);
+  font-family:"Hiragino Mincho ProN","Yu Mincho",serif;
+  font-size:44px;font-weight:800;letter-spacing:2px;
+  transition:transform .15s ease;}
+.stamp.pop{animation:stampIn .35s cubic-bezier(.2,1.6,.4,1);}
+@keyframes stampIn{0%{transform:rotate(-8deg) scale(1.7);opacity:0;}
+  100%{transform:rotate(-8deg) scale(1);opacity:1;}}
+.stamp.buy{border-color:var(--buy);color:var(--buy);
+  box-shadow:0 0 30px rgba(46,213,100,.25);}
+.stamp.maybe{border-color:var(--maybe);color:var(--maybe);}
+.stamp.skip{border-color:var(--skip);color:var(--skip);}
+@media (prefers-reduced-motion:reduce){.stamp.pop{animation:none;}}
+.verdict-note{text-align:center;font-size:14px;color:var(--sub);margin-bottom:8px;}
+.pl{display:flex;justify-content:space-between;padding:6px 0;font-size:15px;}
+.pl b.plus{color:var(--buy);} .pl b.minus{color:var(--skip);}
+
+/* ---- history ---- */
+.hist{background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);padding:12px;margin-bottom:10px;}
+.hist .top{display:flex;justify-content:space-between;gap:8px;align-items:center;}
+.hist .nm{font-size:14px;font-weight:600;flex:1;}
+.hist .badge{font-size:12px;font-weight:800;border-radius:8px;padding:3px 10px;flex-shrink:0;}
+.badge.buy{background:rgba(46,213,100,.15);color:var(--buy);}
+.badge.maybe{background:rgba(255,176,32,.15);color:var(--maybe);}
+.badge.skip{background:rgba(255,90,95,.15);color:var(--skip);}
+.hist .meta{font-size:12px;color:var(--sub);margin-top:4px;}
+.hist .del{background:none;border:none;color:var(--skip);font-size:12px;padding:4px 0 0;}
+
+.loading{text-align:center;color:var(--sub);padding:30px 0;}
+.spinner{width:28px;height:28px;border:3px solid var(--line);
+  border-top-color:var(--accent);border-radius:50%;margin:0 auto 10px;
+  animation:sp 1s linear infinite;}
+@keyframes sp{to{transform:rotate(360deg);}}
+.warn{background:rgba(255,176,32,.12);border:1px solid rgba(255,176,32,.4);
+  color:var(--maybe);border-radius:10px;padding:10px;font-size:13px;margin:10px 0;}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <button class="back" id="backBtn" onclick="goBack()">‹</button>
+  <h1 id="headerTitle">せどり相場チェック</h1>
+  <span class="step" id="headerStep"></span>
+</div>
+
+<!-- ============ ホーム ============ -->
+<div class="view active" id="view-home">
+  <div class="card">
+    <div style="font-size:14px;color:var(--sub)">店で見つけたら、まずスキャン。</div>
+    <button class="big-btn" onclick="openScan()">📷 スキャン開始</button>
+  </div>
+  <div class="card">
+    <label class="f">手動検索（商品名・型番・JANコード）</label>
+    <div class="row">
+      <input type="search" id="homeKw" placeholder="例: 4902370536485">
+    </div>
+    <button class="big-btn ghost" onclick="manualSearch()">🔍 検索する</button>
+  </div>
+  <div class="card" id="homeApiWarn" style="display:none">
+    <div class="warn" style="margin:0">⚠️ 楽天のアプリIDが未設定です。設定画面で登録すると相場の自動取得ができます。（リンク検索だけなら未設定でもOK）</div>
+    <button class="big-btn ghost" onclick="showView('settings')">設定を開く</button>
+  </div>
+</div>
+
+<!-- ============ スキャン ============ -->
+<div class="view" id="view-scan">
+  <div id="reader"></div>
+  <div class="scan-hint">バーコード（JAN / ISBN）を枠に合わせてください</div>
+  <button class="big-btn ghost" onclick="runOcr()" id="ocrBtn">🔤 文字で読み取る（OCR）</button>
+  <div class="small" style="text-align:center">バーコードが無い商品は、OCRで型番・商品名を読み取れます（初回は読み込みに時間がかかります）</div>
+  <div id="ocrStatus" class="loading" style="display:none"></div>
+</div>
+
+<!-- ============ キーワード確認 ============ -->
+<div class="view" id="view-keyword">
+  <div class="card">
+    <label class="f">この内容で相場を調べます（修正OK）</label>
+    <textarea id="kwEdit" rows="2"></textarea>
+    <button class="big-btn" onclick="searchFromEdit()">この内容で相場検索</button>
+  </div>
+</div>
+
+<!-- ============ 商品候補 ============ -->
+<div class="view" id="view-candidates">
+  <div id="candList"></div>
+  <div class="card">
+    <label class="f">キーワードを直して再検索</label>
+    <input type="text" id="candKw">
+    <button class="big-btn ghost" onclick="researchFromCand()">再検索</button>
+  </div>
+</div>
+
+<!-- ============ 相場比較 ============ -->
+<div class="view" id="view-market">
+  <div class="card">
+    <div id="mkName" style="font-weight:700;font-size:15px"></div>
+    <div id="mkCode" class="small"></div>
+  </div>
+  <div class="card">
+    <div class="stats" id="mkStats"></div>
+    <div class="small" style="margin-top:8px" id="mkStatsNote"></div>
+  </div>
+  <div class="card">
+    <div style="font-weight:700;font-size:14px;margin-bottom:4px">🛒 各サイトで確認</div>
+    <div class="links" id="mkLinks"></div>
+  </div>
+  <div class="card">
+    <div style="font-weight:700;font-size:14px;margin-bottom:4px">取得した価格（新品系・参考）</div>
+    <div id="mkPriceList"></div>
+  </div>
+  <div class="card">
+    <label class="f">メルカリ等で確認した相場を手入力（任意）</label>
+    <input type="number" inputmode="numeric" id="mkManual" placeholder="例: 3980">
+  </div>
+  <button class="big-btn" onclick="goProfit()">💰 利益計算へ</button>
+</div>
+
+<!-- ============ 利益計算 ============ -->
+<div class="view" id="view-profit">
+  <div class="stamp-wrap"><div class="stamp" id="stamp">—</div></div>
+  <div class="verdict-note" id="verdictNote">仕入れ値と販売価格を入れてください</div>
+
+  <div class="card">
+    <div class="row">
+      <div><label class="f">仕入れ値（円）</label>
+        <input type="number" inputmode="numeric" id="pBuy" placeholder="0" oninput="calc()"></div>
+      <div><label class="f">想定販売価格（円）</label>
+        <input type="number" inputmode="numeric" id="pSell" placeholder="0" oninput="calc()"></div>
+    </div>
+    <div class="row">
+      <div><label class="f">送料（円）</label>
+        <input type="number" inputmode="numeric" id="pShip" placeholder="0" oninput="calc()"></div>
+      <div><label class="f">梱包費（円）</label>
+        <input type="number" inputmode="numeric" id="pPack" placeholder="0" oninput="calc()"></div>
+    </div>
+    <div class="row">
+      <div><label class="f">販売手数料（%）</label>
+        <input type="number" inputmode="decimal" id="pFee" oninput="calc()"></div>
+      <div><label class="f">送料テンプレ</label>
+        <select id="shipTpl" onchange="applyShipTpl()"></select></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="pl"><span>売上（手数料引き後）</span><b id="rNet">—</b></div>
+    <div class="pl"><span>想定利益</span><b id="rProfit">—</b></div>
+    <div class="pl"><span>利益率</span><b id="rRate">—</b></div>
+  </div>
+
+  <div class="card">
+    <label class="f">メモ（任意）</label>
+    <input type="text" id="pMemo" placeholder="店名・棚・状態など">
+  </div>
+  <button class="big-btn" onclick="saveHistory()">💾 履歴に保存</button>
+  <button class="big-btn ghost" onclick="resetFlow()">🏠 ホームに戻る</button>
+</div>
+
+<!-- ============ 履歴 ============ -->
+<div class="view" id="view-history">
+  <div id="histList"></div>
+</div>
+
+<!-- ============ 設定 ============ -->
+<div class="view" id="view-settings">
+  <div class="card">
+    <div style="font-weight:700">APIキー</div>
+    <label class="f">楽天アプリID（無料・必須級）</label>
+    <input type="text" id="sRakuten" placeholder="Rakuten Application ID">
+    <label class="f">Yahoo!ショッピング Client ID（任意）</label>
+    <input type="text" id="sYahoo" placeholder="Yahoo Client ID">
+    <div class="small" style="margin-top:6px">※Yahoo APIはブラウザから直接呼べない場合があります。その場合は自動で検索リンクに切り替わります。</div>
+  </div>
+  <div class="card">
+    <div style="font-weight:700">計算の初期値</div>
+    <label class="f">販売手数料（%）初期値</label>
+    <input type="number" inputmode="decimal" id="sFee">
+    <label class="f">送料テンプレート（名前:金額 を1行ずつ）</label>
+    <textarea id="sShip" rows="4" placeholder="ネコポス:210&#10;宅急便コンパクト:450&#10;60サイズ:750"></textarea>
+  </div>
+  <div class="card">
+    <div style="font-weight:700">買い判定の条件</div>
+    <div class="row">
+      <div><label class="f">「買い」利益率（%）以上</label>
+        <input type="number" inputmode="decimal" id="sRateBuy"></div>
+      <div><label class="f">「買い」利益額（円）以上</label>
+        <input type="number" inputmode="numeric" id="sProfitBuy"></div>
+    </div>
+    <div class="row">
+      <div><label class="f">「微妙」利益率（%）以上</label>
+        <input type="number" inputmode="decimal" id="sRateMaybe"></div>
+      <div><label class="f">「微妙」利益額（円）以上</label>
+        <input type="number" inputmode="numeric" id="sProfitMaybe"></div>
+    </div>
+  </div>
+  <button class="big-btn" onclick="saveSettings()">設定を保存</button>
+  <button class="big-btn ghost" onclick="if(confirm('履歴を全部消しますか？')){store.set('history','[]');renderHistory();}">履歴を全削除</button>
+</div>
+
+<!-- ============ bottom nav ============ -->
+<div class="nav">
+  <button id="nav-home" class="on" onclick="navTo('home')"><span class="ico">📷</span>スキャン</button>
+  <button id="nav-history" onclick="navTo('history')"><span class="ico">🗂</span>履歴</button>
+  <button id="nav-settings" onclick="navTo('settings')"><span class="ico">⚙️</span>設定</button>
+</div>
+
+<script>
+/* ================= storage (localStorage不可の環境でもメモリで動く) ================= */
+const store = (()=>{ const mem={};
+  return {
+    get(k,d){ try{const v=localStorage.getItem(k); return v!==null?v:(k in mem?mem[k]:d);}catch(e){return k in mem?mem[k]:d;} },
+    set(k,v){ try{localStorage.setItem(k,v);}catch(e){} mem[k]=v; }
+  };
+})();
+
+/* ================= settings ================= */
+const DEF = {fee:10, rateBuy:30, profitBuy:1000, rateMaybe:15, profitMaybe:500,
+  ship:"ネコポス:210\n宅急便コンパクト:450\n60サイズ:750\n80サイズ:850"};
+function getS(k,d){ const v=store.get('s_'+k,null); return v===null?d:v; }
+
+/* ================= view control ================= */
+const TITLES={home:'せどり相場チェック',scan:'スキャン',keyword:'読み取り結果',
+  candidates:'商品候補',market:'相場比較',profit:'利益計算',history:'履歴',settings:'設定'};
+const STEPS={scan:'1/4',candidates:'2/4',market:'3/4',profit:'4/4'};
+let viewStack=['home'];
+function showView(id,push=true){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+id).classList.add('active');
+  document.getElementById('headerTitle').textContent=TITLES[id]||'';
+  document.getElementById('headerStep').textContent=STEPS[id]||'';
+  document.getElementById('backBtn').style.display=(id==='home')?'none':'block';
+  if(push) viewStack.push(id);
+  ['home','history','settings'].forEach(n=>{
+    document.getElementById('nav-'+n).classList.toggle('on',n===id);});
+  if(id!=='scan') stopScan();
+  window.scrollTo(0,0);
+}
+function goBack(){ viewStack.pop(); showView(viewStack[viewStack.length-1]||'home',false); }
+function navTo(id){ viewStack=['home']; if(id!=='home') viewStack.push(id);
+  showView(id,false); if(id==='history') renderHistory(); if(id==='settings') loadSettingsUI(); }
+function resetFlow(){ viewStack=['home']; showView('home',false); }
+
+/* ================= scan ================= */
+let scanner=null, scanning=false;
+async function openScan(){
+  showView('scan');
+  try{
+    if(!scanner) scanner=new Html5Qrcode('reader');
+    const fmts=[Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.EAN_8,
+      Html5QrcodeSupportedFormats.UPC_A,Html5QrcodeSupportedFormats.UPC_E,
+      Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,
+      Html5QrcodeSupportedFormats.QR_CODE];
+    await scanner.start({facingMode:'environment'},
+      {fps:10, qrbox:{width:280,height:150}, formatsToSupport:fmts},
+      code=>{ if(!scanning) return; scanning=false;
+        try{navigator.vibrate&&navigator.vibrate(80);}catch(e){}
+        stopScan(); onCode(code); },
+      ()=>{});
+    scanning=true;
+  }catch(e){
+    document.getElementById('reader').innerHTML=
+      '<div class="loading">カメラを起動できませんでした。<br>Safariのカメラ許可を確認してください。<br><span class="small">'+e+'</span></div>';
+  }
+}
+function stopScan(){
+  scanning=false;
+  if(scanner&&scanner.isScanning){ scanner.stop().catch(()=>{}); }
+}
+function onCode(code){
+  document.getElementById('kwEdit').value=code;
+  startSearch(code,{code});
+}
+
+/* ================= OCR ================= */
+let tesseractLoaded=false;
+async function runOcr(){
+  const st=document.getElementById('ocrStatus');
+  st.style.display='block';
+  try{
+    const video=document.querySelector('#reader video');
+    if(!video){ st.textContent='カメラ映像がありません'; return; }
+    const cv=document.createElement('canvas');
+    cv.width=video.videoWidth; cv.height=video.videoHeight;
+    cv.getContext('2d').drawImage(video,0,0);
+    if(!tesseractLoaded){
+      st.innerHTML='<div class="spinner"></div>OCRエンジン読み込み中…（初回のみ）';
+      await new Promise((res,rej)=>{const s=document.createElement('script');
+        s.src='https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js';
+        s.onload=res; s.onerror=rej; document.head.appendChild(s);});
+      tesseractLoaded=true;
+    }
+    st.innerHTML='<div class="spinner"></div>文字を読み取り中…';
+    const {data}=await Tesseract.recognize(cv,'jpn+eng');
+    stopScan();
+    st.style.display='none';
+    const text=(data.text||'').replace(/\s+/g,' ').trim().slice(0,80);
+    document.getElementById('kwEdit').value=text;
+    showView('keyword');
+  }catch(e){
+    st.textContent='読み取りに失敗しました: '+e;
+  }
+}
+function searchFromEdit(){
+  const kw=document.getElementById('kwEdit').value.trim();
+  if(kw) startSearch(kw,{});
+}
+function manualSearch(){
+  const kw=document.getElementById('homeKw').value.trim();
+  if(kw) startSearch(kw,{});
+}
+
+/* ================= 相場検索 ================= */
+let current={kw:'',code:'',name:'',prices:[],manual:0};
+async function startSearch(kw,opt){
+  current={kw, code:opt.code||'', name:kw, prices:[], manual:0};
+  showView('candidates');
+  document.getElementById('candKw').value=kw;
+  const list=document.getElementById('candList');
+  list.innerHTML='<div class="loading"><div class="spinner"></div>相場を検索中…</div>';
+  const [rk,yh]=await Promise.all([rakutenSearch(kw),yahooSearch(kw)]);
+  const items=[...rk,...yh];
+  current.prices=items;
+  if(items.length===0){
+    list.innerHTML='<div class="card"><div class="warn" style="margin:0">'+
+      (getS('rakutenId','')?'APIで商品が見つかりませんでした。キーワードを短くして再検索するか、下のリンクで確認してください。'
+      :'楽天アプリIDが未設定のため自動取得できません。設定画面で登録するか、リンクで相場を確認してください。')+
+      '</div></div>';
+    renderCandLinksOnly(kw);
+    return;
+  }
+  // 候補: 名前でユニーク化して最大5件
+  const seen=new Set(); const cands=[];
+  for(const it of items){
+    const key=it.name.slice(0,25);
+    if(seen.has(key)) continue; seen.add(key);
+    cands.push(it); if(cands.length>=5) break;
+  }
+  list.innerHTML='<div class="small" style="margin-bottom:8px">正しい商品を選んでください（'+items.length+'件取得）</div>';
+  cands.forEach((c,i)=>{
+    const b=document.createElement('button'); b.className='cand';
+    b.innerHTML=(c.img?'<img src="'+c.img+'" alt="">':'')+
+      '<div><span class="tag">'+c.src+'</span><div class="nm"></div>'+
+      '<div class="pr">¥'+fmt(c.price)+'</div></div>';
+    b.querySelector('.nm').textContent=c.name;
+    b.onclick=()=>selectCandidate(c);
+    list.appendChild(b);
+  });
+  const skip=document.createElement('button');
+  skip.className='big-btn ghost'; skip.textContent='このキーワードのまま相場を見る →';
+  skip.onclick=()=>selectCandidate({name:kw,price:0});
+  list.appendChild(skip);
+}
+function renderCandLinksOnly(kw){
+  const list=document.getElementById('candList');
+  const b=document.createElement('button');
+  b.className='big-btn'; b.textContent='リンクで相場を確認する →';
+  b.onclick=()=>selectCandidate({name:kw,price:0});
+  list.appendChild(b);
+}
+function researchFromCand(){
+  const kw=document.getElementById('candKw').value.trim();
+  if(kw) startSearch(kw,{code:current.code});
+}
+
+/* --- 楽天API (JSONP) --- */
+function jsonp(url){
+  return new Promise((resolve)=>{
+    const cb='cb'+Date.now()+Math.floor(Math.random()*1000);
+    const s=document.createElement('script');
+    const timer=setTimeout(()=>{cleanup();resolve(null);},8000);
+    function cleanup(){delete window[cb];s.remove();clearTimeout(timer);}
+    window[cb]=d=>{cleanup();resolve(d);};
+    s.src=url+'&callback='+cb;
+    s.onerror=()=>{cleanup();resolve(null);};
+    document.head.appendChild(s);
+  });
+}
+async function rakutenSearch(kw){
+  const id=getS('rakutenId','');
+  if(!id) return [];
+  const url='https://app.rakuten.co.jp/services/api/IchibaItem/Search/20220601?applicationId='
+    +encodeURIComponent(id)+'&keyword='+encodeURIComponent(kw)+'&hits=10&sort=%2BitemPrice&formatVersion=2';
+  let d=await jsonp(url);
+  if(!d||!d.Items){ // fetchでも試す
+    try{ const r=await fetch(url); d=await r.json(); }catch(e){ return []; }
+  }
+  if(!d||!d.Items) return [];
+  return d.Items.map(x=>{const it=x.itemName?x:(x.Item||x);
+    return {src:'楽天', name:it.itemName||'', price:+it.itemPrice||0,
+      img:(it.mediumImageUrls&&it.mediumImageUrls[0]&&(it.mediumImageUrls[0].imageUrl||it.mediumImageUrls[0]))||''};
+  }).filter(x=>x.name&&x.price>0);
+}
+/* --- Yahoo!ショッピングAPI (CORS不可なら自動で諦める) --- */
+async function yahooSearch(kw){
+  const id=getS('yahooId','');
+  if(!id) return [];
+  try{
+    const url='https://shopping.yahooapis.jp/ShoppingWebService/V3/itemSearch?appid='
+      +encodeURIComponent(id)+'&query='+encodeURIComponent(kw)+'&results=10';
+    const r=await fetch(url);
+    const d=await r.json();
+    if(!d.hits) return [];
+    return d.hits.map(h=>({src:'Yahoo', name:h.name||'', price:+h.price||0,
+      img:(h.image&&h.image.medium)||''})).filter(x=>x.name&&x.price>0);
+  }catch(e){ return []; }
+}
+
+/* ================= 相場比較画面 ================= */
+function selectCandidate(c){
+  current.name=c.name;
+  showView('market');
+  document.getElementById('mkName').textContent=c.name;
+  document.getElementById('mkCode').textContent=current.code?('JAN/ISBN: '+current.code):'';
+  const prices=current.prices.map(p=>p.price).filter(p=>p>0).sort((a,b)=>a-b);
+  const stats=document.getElementById('mkStats');
+  const note=document.getElementById('mkStatsNote');
+  if(prices.length){
+    const min=prices[0], max=prices[prices.length-1];
+    const avg=Math.round(prices.reduce((a,b)=>a+b,0)/prices.length);
+    const med=prices[Math.floor(prices.length/2)];
+    current.median=med;
+    stats.innerHTML=stat('最安値',min)+stat('中央値',med)+stat('平均',avg)+stat('最高値',max);
+    note.textContent='※楽天/Yahooの新品価格ベース。メルカリ中古相場は下のボタンで確認してください。';
+  }else{
+    current.median=0;
+    stats.innerHTML='<div class="stat" style="grid-column:1/3"><div class="v">—</div><div class="k">自動取得なし。リンクで確認してください</div></div>';
+    note.textContent='';
+  }
+  // リンク
+  const kw=encodeURIComponent(current.code||current.name);
+  const L=document.getElementById('mkLinks');
+  L.innerHTML='';
+  [['メルカリ 販売中','https://jp.mercari.com/search?keyword='+kw+'&status=on_sale'],
+   ['メルカリ 売り切れ','https://jp.mercari.com/search?keyword='+kw+'&status=sold_out'],
+   ['Amazon','https://www.amazon.co.jp/s?k='+kw],
+   ['楽天市場','https://search.rakuten.co.jp/search/mall/'+kw+'/'],
+   ['Yahoo!ショッピング','https://shopping.yahoo.co.jp/search?p='+kw],
+   ['ヤフオク','https://auctions.yahoo.co.jp/search/search?p='+kw],
+   ['駿河屋','https://www.suruga-ya.jp/search?search_word='+kw],
+   ['eBay','https://www.ebay.com/sch/i.html?_nkw='+kw]
+  ].forEach(([t,u])=>{const a=document.createElement('a');
+    a.textContent=t; a.href=u; a.target='_blank'; a.rel='noopener'; L.appendChild(a);});
+  // 価格リスト
+  const pl=document.getElementById('mkPriceList');
+  pl.innerHTML=current.prices.length?'':'<div class="small">なし</div>';
+  current.prices.slice(0,8).forEach(p=>{
+    const d=document.createElement('div'); d.className='price-li';
+    d.innerHTML='<span class="n"></span><span class="p">¥'+fmt(p.price)+' <span class="tag">'+p.src+'</span></span>';
+    d.querySelector('.n').textContent=p.name;
+    pl.appendChild(d);
+  });
+  document.getElementById('mkManual').value='';
+}
+function stat(k,v){return '<div class="stat"><div class="v">¥'+fmt(v)+'</div><div class="k">'+k+'</div></div>';}
+
+/* ================= 利益計算 ================= */
+function goProfit(){
+  const manual=+document.getElementById('mkManual').value||0;
+  current.manual=manual;
+  showView('profit');
+  document.getElementById('pFee').value=getS('fee',DEF.fee);
+  document.getElementById('pSell').value=manual||current.median||'';
+  renderShipTpl();
+  calc();
+}
+function renderShipTpl(){
+  const sel=document.getElementById('shipTpl');
+  sel.innerHTML='<option value="">選択…</option>';
+  getS('ship',DEF.ship).split('\n').forEach(line=>{
+    const [n,p]=line.split(':');
+    if(n&&p){const o=document.createElement('option');o.value=(+p||0);
+      o.textContent=n.trim()+'（¥'+(+p||0)+'）';sel.appendChild(o);}
+  });
+}
+function applyShipTpl(){
+  const v=document.getElementById('shipTpl').value;
+  if(v!==''){document.getElementById('pShip').value=v;calc();}
+}
+let lastVerdict=null;
+function calc(){
+  const buy=+document.getElementById('pBuy').value||0;
+  const sell=+document.getElementById('pSell').value||0;
+  const ship=+document.getElementById('pShip').value||0;
+  const pack=+document.getElementById('pPack').value||0;
+  const fee=+document.getElementById('pFee').value||0;
+  const net=Math.round(sell*(1-fee/100));
+  const profit=net-ship-pack-buy;
+  const rate=buy>0?Math.round(profit/buy*1000)/10:0;
+  document.getElementById('rNet').textContent='¥'+fmt(net);
+  const rp=document.getElementById('rProfit');
+  rp.textContent=(profit<0?'−¥'+fmt(-profit):'¥'+fmt(profit));
+  rp.className=profit>=0?'plus':'minus';
+  document.getElementById('rRate').textContent=(buy>0?rate+'%':'—');
+
+  const stamp=document.getElementById('stamp');
+  const noteEl=document.getElementById('verdictNote');
+  if(!buy||!sell){stamp.className='stamp';stamp.textContent='—';
+    noteEl.textContent='仕入れ値と販売価格を入れてください';lastVerdict=null;return;}
+  const rB=+getS('rateBuy',DEF.rateBuy), pB=+getS('profitBuy',DEF.profitBuy);
+  const rM=+getS('rateMaybe',DEF.rateMaybe), pM=+getS('profitMaybe',DEF.profitMaybe);
+  let v,cls,note;
+  if(rate>=rB&&profit>=pB){v='買い';cls='buy';note='利益率'+rate+'%・利益¥'+fmt(profit)+' → 仕入れOK！';}
+  else if(profit>0&&(rate>=rM||profit>=pM)){v='微妙';cls='maybe';note='条件次第。状態・回転率を要チェック';}
+  else{v='見送り';cls='skip';note=profit<=0?'赤字です':'利益が薄いです';}
+  if(lastVerdict!==v){stamp.classList.remove('pop');void stamp.offsetWidth;
+    stamp.className='stamp pop '+cls;}else{stamp.className='stamp '+cls;}
+  stamp.textContent=v; noteEl.textContent=note; lastVerdict=v;
+  current.calc={buy,sell,ship,pack,fee,profit,rate,verdict:v,cls};
+}
+
+/* ================= 履歴 ================= */
+function saveHistory(){
+  if(!current.calc){alert('先に金額を入力してください');return;}
+  const h=JSON.parse(store.get('history','[]'));
+  h.unshift({id:Date.now(), name:current.name||current.kw, code:current.code,
+    memo:document.getElementById('pMemo').value||'',
+    date:new Date().toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}),
+    ...current.calc});
+  store.set('history',JSON.stringify(h.slice(0,300)));
+  navTo('history');
+}
+function renderHistory(){
+  const h=JSON.parse(store.get('history','[]'));
+  const el=document.getElementById('histList');
+  if(!h.length){el.innerHTML='<div class="loading">まだ履歴がありません。<br>スキャンして保存すると、ここに貯まっていきます。</div>';return;}
+  el.innerHTML='';
+  h.forEach(it=>{
+    const d=document.createElement('div');d.className='hist';
+    d.innerHTML='<div class="top"><div class="nm"></div>'+
+      '<span class="badge '+it.cls+'">'+it.verdict+'</span></div>'+
+      '<div class="meta">仕入 ¥'+fmt(it.buy)+' → 売 ¥'+fmt(it.sell)+
+      '　利益 ¥'+fmt(it.profit)+'（'+it.rate+'%）　'+it.date+
+      (it.memo?'<br>📝 '+esc(it.memo):'')+'</div>'+
+      '<button class="del">削除</button>';
+    d.querySelector('.nm').textContent=it.name;
+    d.querySelector('.del').onclick=()=>{
+      const nh=JSON.parse(store.get('history','[]')).filter(x=>x.id!==it.id);
+      store.set('history',JSON.stringify(nh));renderHistory();};
+    el.appendChild(d);
+  });
+}
+
+/* ================= 設定 ================= */
+function loadSettingsUI(){
+  document.getElementById('sRakuten').value=getS('rakutenId','');
+  document.getElementById('sYahoo').value=getS('yahooId','');
+  document.getElementById('sFee').value=getS('fee',DEF.fee);
+  document.getElementById('sShip').value=getS('ship',DEF.ship);
+  document.getElementById('sRateBuy').value=getS('rateBuy',DEF.rateBuy);
+  document.getElementById('sProfitBuy').value=getS('profitBuy',DEF.profitBuy);
+  document.getElementById('sRateMaybe').value=getS('rateMaybe',DEF.rateMaybe);
+  document.getElementById('sProfitMaybe').value=getS('profitMaybe',DEF.profitMaybe);
+}
+function saveSettings(){
+  store.set('s_rakutenId',document.getElementById('sRakuten').value.trim());
+  store.set('s_yahooId',document.getElementById('sYahoo').value.trim());
+  store.set('s_fee',document.getElementById('sFee').value||DEF.fee);
+  store.set('s_ship',document.getElementById('sShip').value||DEF.ship);
+  store.set('s_rateBuy',document.getElementById('sRateBuy').value||DEF.rateBuy);
+  store.set('s_profitBuy',document.getElementById('sProfitBuy').value||DEF.profitBuy);
+  store.set('s_rateMaybe',document.getElementById('sRateMaybe').value||DEF.rateMaybe);
+  store.set('s_profitMaybe',document.getElementById('sProfitMaybe').value||DEF.profitMaybe);
+  checkApiWarn();
+  alert('保存しました');
+  navTo('home');
+}
+
+/* ================= util ================= */
+function fmt(n){return (+n||0).toLocaleString('ja-JP');}
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+function checkApiWarn(){
+  document.getElementById('homeApiWarn').style.display=getS('rakutenId','')?'none':'block';
+}
+checkApiWarn();
+</script>
+</body>
+</html>
